@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>פתרון משוואות ממעלה ראשונה</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0fdfa;
+        }
+        .math-ltr {
+            direction: ltr;
+            display: inline-flex;
+            align-items: center;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: clamp(1.2rem, 4vw, 2.2rem); 
+            letter-spacing: -0.02em; 
+            word-spacing: -0.05em;
+            white-space: nowrap;
+            overflow-x: auto;
+            max-width: 100%;
+            padding-bottom: 5px; 
+            scrollbar-width: thin;
+        }
+        
+        .math-ltr::-webkit-scrollbar {
+            height: 6px;
+        }
+        .math-ltr::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 3px;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .fraction {
+            display: inline-flex;
+            flex-direction: column;
+            vertical-align: middle;
+            text-align: center;
+            font-size: 0.85em;
+            margin: 0 6px;
+        }
+        .fraction > span:first-child {
+            padding: 0 4px;
+        }
+        .fraction > span:last-child {
+            border-top: 2px solid;
+            padding: 0 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const rand = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+        
+        const randNonZero = (min, max) => {
+            let n = 0;
+            while (n === 0) n = rand(min, max);
+            return n;
+        };
+
+        const formatTerm = (coeff, variable = 'x') => {
+            if (coeff === 0) return '';
+            if (coeff === 1) return variable;
+            if (coeff === -1) return `-${variable}`;
+            return `${coeff}${variable}`;
+        };
+
+        const formatConstant = (num, isFirst = false) => {
+            if (num === 0 && !isFirst) return '';
+            if (num === 0 && isFirst) return '0';
+            if (isFirst) return `${num}`;
+            return num > 0 ? `+ ${num}` : `- ${Math.abs(num)}`;
+        };
+
+        const QuestionEngine = {
+            
+            // Level 1: One-step equations (x + a = b, ax = b)
+            generateLevel1: (similarTo = null) => {
+                const type = similarTo ? similarTo.type : rand(1, 2);
+                let q = { type, level: 1 };
+                
+                if (type === 1) { // x + a = b
+                    const x = rand(-15, 15);
+                    const a = randNonZero(-15, 15);
+                    const b = x + a;
+                    
+                    q.mathText = `x ${formatConstant(a)} = ${b}`;
+                    q.answer = x;
+                    q.steps = [
+                        `נעביר את המספר ${a} לאגף השני בסימן הפוך:`,
+                        `<span dir="ltr">x = ${b} ${a > 0 ? '-' : '+'} ${Math.abs(a)}</span>`,
+                        `נחשב ונקבל: <span dir="ltr">x = ${x}</span>`
+                    ];
+                } else { // ax = b
+                    const x = rand(-12, 12);
+                    const a = randNonZero(-10, 10);
+                    let finalA = (a === 1 || a === -1) ? a * 2 : a; 
+                    const b = finalA * x;
+                    
+                    q.mathText = `${formatTerm(finalA, 'x')} = ${b}`;
+                    q.answer = x;
+                    q.steps = [
+                        `נחלק את שני האגפים במקדם של הנעלם (${finalA}):`,
+                        `<span dir="ltr">x = ${b} : ${finalA}</span>`,
+                        `נחשב ונקבל: <span dir="ltr">x = ${x}</span>`
+                    ];
+                }
+                return q;
+            },
+
+            // Level 2: Two-step equations (ax + b = c)
+            generateLevel2: (similarTo = null) => {
+                const type = similarTo ? similarTo.type : rand(1, 2);
+                let q = { type, level: 2 };
+
+                const x = rand(-10, 10);
+                let a = randNonZero(-10, 10);
+                if (Math.abs(a) === 1) a = 2; 
+                const b = randNonZero(-20, 20);
+                const c = a * x + b;
+
+                if (type === 1) {
+                    q.mathText = `${formatTerm(a, 'x')} ${formatConstant(b)} = ${c}`;
+                } else {
+                    q.mathText = `${b} ${a > 0 ? '+' : '-'} ${formatTerm(Math.abs(a), 'x')} = ${c}`;
+                }
+                
+                q.answer = x;
+                q.steps = [
+                    `נעביר את המספר החופשי (${b}) לאגף השני בסימן הפוך:`,
+                    `<span dir="ltr">${formatTerm(a, 'x')} = ${c} ${b > 0 ? '-' : '+'} ${Math.abs(b)}</span>`,
+                    `נכנס איברים: <span dir="ltr">${formatTerm(a, 'x')} = ${c - b}</span>`,
+                    `נחלק במקדם של x (${a}): <span dir="ltr">x = ${c - b} : ${a === -1 ? '(-1)' : a}</span>`,
+                    `נקבל: <span dir="ltr">x = ${x}</span>`
+                ];
+                
+                return q;
+            },
+
+            // Level 3: Variables on both sides (ax + b = cx + d) or brackets
+            generateLevel3: (similarTo = null) => {
+                const type = similarTo ? similarTo.type : rand(1, 2);
+                let q = { type, level: 3 };
+
+                if (type === 1) { // ax + b = cx + d
+                    const x = rand(-10, 10);
+                    let a = randNonZero(-8, 8);
+                    let c = randNonZero(-8, 8);
+                    while (a === c) c = randNonZero(-8, 8); 
+                    
+                    const b = randNonZero(-15, 15);
+                    const d = a * x + b - c * x;
+                    
+                    q.mathText = `${formatTerm(a, 'x')} ${formatConstant(b)} = ${formatTerm(c, 'x')} ${formatConstant(d)}`;
+                    q.answer = x;
+                    
+                    const movedX = c > 0 ? `-${formatTerm(c, 'x')}` : `+${formatTerm(Math.abs(c), 'x')}`;
+                    const movedNum = b > 0 ? `-${b}` : `+${Math.abs(b)}`;
+                    
+                    q.steps = [
+                        `נעביר את כל האיברים עם x לאגף אחד ואת המספרים לאגף השני (תוך היפוך סימנים):`,
+                        `<span dir="ltr">${formatTerm(a, 'x')} ${movedX} = ${d} ${movedNum}</span>`,
+                        `נכנס איברים דומים: <span dir="ltr">${formatTerm(a - c, 'x')} = ${d - b}</span>`,
+                        `נחלק במקדם של x ונקבל: <span dir="ltr">x = ${x}</span>`
+                    ];
+                } else { // a(x + b) = c
+                    const x = rand(-10, 10);
+                    let a = randNonZero(-5, 5);
+                    if(Math.abs(a) === 1) a = 3;
+                    const b = randNonZero(-10, 10);
+                    const c = a * (x + b);
+                    
+                    q.mathText = `${a === -1 ? '-' : a}(x ${formatConstant(b)}) = ${c}`;
+                    q.answer = x;
+                    q.steps = [
+                        `נפתח סוגריים על ידי הכפלת המספר בחוץ (${a}) בכל אחד מהאיברים בפנים:`,
+                        `<span dir="ltr">${formatTerm(a, 'x')} ${formatConstant(a * b)} = ${c}</span>`,
+                        `כעת פותרים כמו משוואה רגילה, נעביר את המספר לאגף השני:`,
+                        `<span dir="ltr">${formatTerm(a, 'x')} = ${c} ${a * b > 0 ? '-' : '+'} ${Math.abs(a * b)}</span>`,
+                        `כלומר <span dir="ltr">${formatTerm(a, 'x')} = ${c - (a * b)}</span>, נחלק ונקבל: <span dir="ltr">x = ${x}</span>`
+                    ];
+                }
+                return q;
+            },
+
+            generateLevel4: (similarTo = null) => {
+                // 1: question 6 style
+                // 2: question 8 style
+                // 3: question 9 style
+                // 4: questions 11 & 12 style
+                const type = similarTo ? similarTo.type : rand(1, 4);
+                let q = { type, level: 4 };
+
+                if (type === 1) { 
+                    // Style 6: 5x - 1/3 - 7x + 4 1/3 = 8
+                    const x = rand(-6, 6);
+                    let a = randNonZero(-5, 5);
+                    let b = randNonZero(-5, 5);
+                    if (a + b === 0) b = b > 0 ? b + 1 : b - 1; // Ensure x doesn't cancel
+                    
+                    const denom = rand(3, 5);
+                    const num = rand(1, denom - 1);
+                    const int_part = rand(1, 5);
+                    
+                    const ans = a * x + b * x + int_part;
+                    
+                    q.mathText = `${formatTerm(a, 'x')} - <div class="fraction"><span>${num}</span><span>${denom}</span></div> ${b > 0 ? '+' : '-'} ${formatTerm(Math.abs(b), 'x')} + ${int_part}<div class="fraction"><span>${num}</span><span>${denom}</span></div> = ${ans}`;
+                    q.answer = x;
+                    
+                    q.steps = [
+                        `נכנס איברים דומים באגף השמאלי. נחבר את האיברים עם x בנפרד ואת המספרים החופשיים בנפרד:`,
+                        `המספרים החופשיים משלימים אחד את השני ומבטלים את השבר: <span dir="ltr">-${num}/${denom} + ${int_part} ${num}/${denom} = ${int_part}</span>`,
+                        `נרשום את המשוואה המסודרת: <span dir="ltr">${formatTerm(a + b, 'x')} + ${int_part} = ${ans}</span>`,
+                        `נעביר את ${int_part} לאגף השני: <span dir="ltr">${formatTerm(a + b, 'x')} = ${ans} - ${int_part}</span>`,
+                        `נחלק במקדם של x ונקבל: <span dir="ltr">x = ${x}</span>`
+                    ];
+                } 
+                else if (type === 2) { 
+                    // Style 8: -7x - (4x - 3) = 58
+                    const x = rand(-8, 8);
+                    const a = randNonZero(-8, 8);
+                    const b = randNonZero(2, 6); // Keep positive so it's -(bx - c)
+                    const c = randNonZero(-8, 8);
+                    
+                    let finalA = a;
+                    if (a - b === 0) finalA = a + 2;
+
+                    const ans = finalA * x - (b * x + c);
+                    
+                    q.mathText = `${formatTerm(finalA, 'x')} - (${formatTerm(b, 'x')} ${formatConstant(c)}) = ${ans}`;
+                    q.answer = x;
+                    q.steps = [
+                        `נפתח סוגריים. מכיוון שיש סימן מינוס לפני הסוגריים, נהפוך את הסימנים של כל האיברים שבתוכם:`,
+                        `<span dir="ltr">${formatTerm(finalA, 'x')} - ${formatTerm(b, 'x')} ${c > 0 ? '-' : '+'} ${Math.abs(c)} = ${ans}</span>`,
+                        `נכנס איברים דומים (את אלו עם x): <span dir="ltr">${formatTerm(finalA - b, 'x')} ${c > 0 ? '-' : '+'} ${Math.abs(c)} = ${ans}</span>`,
+                        `נעביר את המספר לאגף השני ונפתור: <span dir="ltr">${formatTerm(finalA - b, 'x')} = ${ans + c}</span>`,
+                        `נקבל: <span dir="ltr">x = ${x}</span>`
+                    ];
+                } 
+                else if (type === 3) { 
+                    // Style 9: 5(2x - 4) - 2(7x - 1) = 0
+                    const x = rand(-6, 6);
+                    const a = rand(2, 5);
+                    const b = randNonZero(2, 5);
+                    const c = randNonZero(-6, 6);
+                    
+                    const d = rand(2, 5);
+                    const e = randNonZero(2, 5);
+                    const f = randNonZero(-6, 6);
+                    
+                    let finalA = a;
+                    if (a * b - d * e === 0) finalA = a + 1; // Prevent x from vanishing
+
+                    const ans = finalA * (b * x + c) - d * (e * x + f);
+                    
+                    q.mathText = `${finalA}(${formatTerm(b, 'x')} ${formatConstant(c)}) - ${d}(${formatTerm(e, 'x')} ${formatConstant(f)}) = ${ans}`;
+                    q.answer = x;
+                    q.steps = [
+                        `נפתח את שני זוגות הסוגריים על ידי חוק הפילוג, נזכור להכפיל כל איבר:`,
+                        `<span dir="ltr">${formatTerm(finalA * b, 'x')} ${formatConstant(finalA * c)} - ${formatTerm(d * e, 'x')} ${formatConstant(-d * f)} = ${ans}</span>`,
+                        `נכנס איברים דומים - את האיברים עם x יחד ואת המספרים יחד: <span dir="ltr">${formatTerm(finalA * b - d * e, 'x')} ${formatConstant(finalA * c - d * f)} = ${ans}</span>`,
+                        `נעביר את המספר החופשי לאגף השני (בסימן הפוך): <span dir="ltr">${formatTerm(finalA * b - d * e, 'x')} = ${ans - (finalA * c - d * f)}</span>`,
+                        `נחלק במקדם ונקבל: <span dir="ltr">x = ${x}</span>`
+                    ];
+                } 
+                else { 
+                    // Style 11 & 12: 2x/3 - 1 = 7 or -15 + x/6 = -11
+                    const isQ11Style = rand(0, 1) === 0;
+                    const denom = rand(2, 6);
+                    let num = 1;
+                    
+                    if (isQ11Style) {
+                        num = rand(2, 5);
+                        while(num === denom) num = rand(2, 5);
+                    }
+                    
+                    const x = rand(-8, 8) * denom; // ensure integer answer
+                    const freeTerm = randNonZero(-15, 15);
+                    const ans = (num * x) / denom + freeTerm;
+                    
+                    if (isQ11Style) {
+                         // 2x/3 - 1 = 7
+                         q.mathText = `
+                            <div class="fraction">
+                                <span>${formatTerm(num, 'x')}</span>
+                                <span>${denom}</span>
+                            </div> ${formatConstant(freeTerm)} = ${ans}
+                         `;
+                    } else {
+                         // -15 + x/6 = -11
+                         q.mathText = `${freeTerm} + <div class="fraction">
+                                <span>x</span>
+                                <span>${denom}</span>
+                            </div> = ${ans}
+                         `;
+                    }
+                    
+                    q.answer = x;
+                    
+                    // Simple inline formatting for the step explanations
+                    const fracHtml = `<div class="fraction" style="display:inline-flex;flex-direction:column;font-size:0.85em;vertical-align:middle;text-align:center;"><span>${isQ11Style ? formatTerm(num, 'x') : 'x'}</span><span style="border-top:1px solid;">${denom}</span></div>`;
+
+                    q.steps = [
+                        `נעביר את המספר החופשי לאגף השני:`,
+                        `<span dir="ltr">${fracHtml} = ${ans} ${freeTerm > 0 ? '-' : '+'} ${Math.abs(freeTerm)}</span>`,
+                        `<span dir="ltr">${fracHtml} = ${ans - freeTerm}</span>`,
+                        `נכפיל את שני האגפים במכנה (${denom}) כדי לבטל את השבר:`,
+                        `<span dir="ltr">${isQ11Style ? formatTerm(num, 'x') : 'x'} = ${(ans - freeTerm) * denom}</span>`,
+                        isQ11Style ? `לסיום נחלק במקדם של x ונקבל: <span dir="ltr">x = ${x}</span>` : `וקיבלנו את הפתרון: <span dir="ltr">x = ${x}</span>`
+                    ];
+                }
+                
+                return q;
+            },
+            
+            getQuestion: (level, similarTo = null) => {
+                if (level === 1) return QuestionEngine.generateLevel1(similarTo);
+                if (level === 2) return QuestionEngine.generateLevel2(similarTo);
+                if (level === 3) return QuestionEngine.generateLevel3(similarTo);
+                return QuestionEngine.generateLevel4(similarTo);
+            }
+        };
+
+        const App = () => {
+            const [appState, setAppState] = React.useState('login'); 
+            const [student, setStudent] = React.useState({ name: '', gender: 'boy' });
+            const [practiceStats, setPracticeStats] = React.useState({ totalMistakes: 0 });
+
+            const word = (boyWord, girlWord) => student.gender === 'boy' ? boyWord : girlWord;
+
+            const handleLogin = (name, gender) => {
+                setStudent({ name, gender });
+                setAppState('menu');
+            };
+
+            const finishPractice = (mistakes) => {
+                setPracticeStats({ totalMistakes: mistakes });
+                setAppState('practiceSummary');
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-teal-50 to-blue-100 flex items-center justify-center p-4">
+                    {appState === 'login' && <Login onLogin={handleLogin} />}
+                    {appState === 'menu' && <Menu student={student} word={word} onSelect={setAppState} />}
+                    {appState === 'practice' && <Practice student={student} word={word} onFinish={finishPractice} />}
+                    {appState === 'practiceSummary' && <PracticeSummary student={student} word={word} stats={practiceStats} onNext={() => setAppState('test')} />}
+                    {appState === 'test' && <Test student={student} word={word} onFinish={() => setAppState('menu')} />}
+                </div>
+            );
+        };
+
+        const Login = ({ onLogin }) => {
+            const [name, setName] = React.useState('');
+            const [gender, setGender] = React.useState('boy');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (name.trim()) onLogin(name.trim(), gender);
+            };
+
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md fade-in border-t-8 border-teal-500">
+                    <h1 className="text-3xl font-bold text-center text-gray-800 mb-6">ברוכים הבאים ללומדה!</h1>
+                    <p className="text-center text-gray-600 mb-6">פתרון משוואות ממעלה ראשונה</p>
+                    <form onSubmit={handleSubmit} className="space-y-6">
+                        <div>
+                            <label className="block text-gray-700 font-semibold mb-2">מה שמך?</label>
+                            <input 
+                                type="text" 
+                                value={name} 
+                                onChange={(e) => setName(e.target.value)}
+                                className="w-full px-4 py-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-teal-400"
+                                placeholder="הכנס/י שם פרטי"
+                                required 
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-gray-700 font-semibold mb-2">אני...</label>
+                            <div className="flex gap-4">
+                                <label className="flex-1 cursor-pointer">
+                                    <input type="radio" className="peer sr-only" value="boy" checked={gender === 'boy'} onChange={() => setGender('boy')} />
+                                    <div className="p-3 text-center border rounded-lg peer-checked:bg-teal-100 peer-checked:border-teal-500 peer-checked:text-teal-800 transition">
+                                        תלמיד 👦
+                                    </div>
+                                </label>
+                                <label className="flex-1 cursor-pointer">
+                                    <input type="radio" className="peer sr-only" value="girl" checked={gender === 'girl'} onChange={() => setGender('girl')} />
+                                    <div className="p-3 text-center border rounded-lg peer-checked:bg-teal-100 peer-checked:border-teal-500 peer-checked:text-teal-800 transition">
+                                        תלמידה 👧
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                        <button type="submit" className="w-full bg-teal-600 text-white font-bold py-3 rounded-lg hover:bg-teal-700 transition shadow-lg text-lg">
+                            התחל
+                        </button>
+                    </form>
+                </div>
+            );
+        };
+
+        const Menu = ({ student, word, onSelect }) => {
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md fade-in border-t-8 border-blue-500 text-center">
+                    <h2 className="text-2xl font-bold text-gray-800 mb-2">שלום {student.name}! 👋</h2>
+                    <p className="text-gray-600 mb-8">{word('בחר', 'בחרי')} את הפעילות הרצויה:</p>
+                    <div className="space-y-4">
+                        <button onClick={() => onSelect('practice')} className="w-full bg-blue-500 text-white font-bold py-4 rounded-xl hover:bg-blue-600 transition shadow-md text-xl flex items-center justify-center gap-2">
+                            <span>✍️</span> תירגול
+                        </button>
+                        <button onClick={() => onSelect('test')} className="w-full bg-purple-600 text-white font-bold py-4 rounded-xl hover:bg-purple-700 transition shadow-md text-xl flex items-center justify-center gap-2">
+                            <span>📝</span> בחינה
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const Practice = ({ student, word, onFinish }) => {
+            const [level, setLevel] = React.useState(1); 
+            const [streak, setStreak] = React.useState(0);
+            const [totalMistakes, setTotalMistakes] = React.useState(0);
+            const [consecutiveMistakes, setConsecutiveMistakes] = React.useState(0);
+            
+            const [question, setQuestion] = React.useState(null);
+            const [userAnswer, setUserAnswer] = React.useState('');
+            const [feedback, setFeedback] = React.useState(null); 
+            const [isSimilarMode, setIsSimilarMode] = React.useState(false);
+
+            const positiveMessages = [
+                `את${word('ה תותח', ' תותחית')}, ${student.name}!`,
+                'אלופים! המשך כך!',
+                'תשובה נכונה, כל הכבוד!',
+                'מצוין! בדיוק ככה.',
+                'פשוט נפלא!'
+            ];
+
+            React.useEffect(() => {
+                loadNewQuestion();
+            }, [level]);
+
+            const loadNewQuestion = (similarTo = null) => {
+                const newQ = QuestionEngine.getQuestion(level, similarTo);
+                setQuestion(newQ);
+                setUserAnswer('');
+                setFeedback(null);
+                setIsSimilarMode(!!similarTo);
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (userAnswer === '') return;
+
+                const isCorrect = parseFloat(userAnswer) === question.answer;
+
+                if (isCorrect) {
+                    setStreak(s => s + 1);
+                    setConsecutiveMistakes(0);
+                    const msg = positiveMessages[rand(0, positiveMessages.length - 1)];
+                    setFeedback({ status: 'correct', message: msg });
+                    
+                    setTimeout(() => {
+                        if (streak + 1 >= 5) {
+                            if (level === 4) {
+                                onFinish(totalMistakes);
+                            } else {
+                                setLevel(l => l + 1);
+                                setStreak(0);
+                            }
+                        } else {
+                            loadNewQuestion();
+                        }
+                    }, 2000);
+                } else {
+                    setTotalMistakes(m => m + 1);
+                    const newMistakesCount = consecutiveMistakes + 1;
+                    setConsecutiveMistakes(newMistakesCount);
+
+                    if (newMistakesCount === 1) {
+                        setFeedback({ 
+                            status: 'incorrect', 
+                            message: 'לא בדיוק.' 
+                        });
+                    } else {
+                        setFeedback({ 
+                            status: 'solution', 
+                            message: 'נראה שזה קצת מאתגר, בואו נראה את הפתרון המלא.' 
+                        });
+                    }
+                }
+            };
+
+            const handleNextAfterMistake = () => {
+                if (consecutiveMistakes === 1) {
+                    loadNewQuestion(question); 
+                } else {
+                    setConsecutiveMistakes(0); 
+                    loadNewQuestion(); 
+                }
+            };
+
+            if (!question) return <div>טוען...</div>;
+
+            return (
+                <div className="bg-white p-6 md:p-8 rounded-2xl shadow-xl w-full max-w-2xl fade-in border-t-8 border-blue-500">
+                    <div className="flex justify-between items-center mb-6 border-b pb-4">
+                        <h2 className="text-xl font-bold text-gray-800">
+                            {isSimilarMode ? 'שאלה נוספת (דומה)' : `רמה ${level}`}
+                        </h2>
+                        <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-gray-500">התקדמות ברמה:</span>
+                            <div className="flex gap-1">
+                                {[...Array(5)].map((_, i) => (
+                                    <div key={i} className={`h-3 w-8 rounded-full ${i < streak ? 'bg-green-500' : 'bg-gray-200'}`}></div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {!feedback || feedback.status === 'correct' ? (
+                        <div className="text-center mb-8">
+                            <p className="text-lg mb-4">פתור את המשוואה הבאה:</p>
+                            <div className="w-full overflow-hidden flex justify-center items-center mb-8">
+                                <div className="math-ltr text-blue-900" dangerouslySetInnerHTML={{__html: question.mathText}}></div>
+                            </div>
+                            
+                            <form onSubmit={handleSubmit} className="flex flex-row-reverse justify-center items-center gap-3">
+                                <button type="submit" className="bg-blue-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-blue-700 transition">
+                                    בדוק
+                                </button>
+                                <input 
+                                    type="number" 
+                                    step="any"
+                                    dir="ltr"
+                                    className="w-24 text-center text-xl p-2 border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none" 
+                                    value={userAnswer}
+                                    onChange={(e) => setUserAnswer(e.target.value)}
+                                    disabled={feedback && feedback.status === 'correct'}
+                                    autoFocus
+                                />
+                                <span className="text-2xl math-ltr text-gray-700">x = </span>
+                            </form>
+                            
+                            {feedback && feedback.status === 'correct' && (
+                                <div className="mt-6 text-green-600 font-bold text-xl flex items-center justify-center gap-2 fade-in">
+                                    <span>😁</span> {feedback.message}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="fade-in bg-orange-50 border-2 border-orange-200 rounded-xl p-6 relative">
+                            <h3 className="text-2xl font-bold text-orange-600 mb-4 flex items-center gap-2">
+                                <span>{consecutiveMistakes === 1 ? '🤔' : '💡'}</span> {feedback.message}
+                            </h3>
+                            
+                            <div className="mb-4">
+                                <p className="font-semibold text-gray-700 mb-2">המשוואה:</p>
+                                <div className="w-full overflow-hidden flex justify-start sm:justify-center items-center">
+                                    <div className="math-ltr text-gray-800" dangerouslySetInnerHTML={{__html: question.mathText}}></div>
+                                </div>
+                            </div>
+                            
+                            <div className="mb-6">
+                                <p className="font-semibold text-gray-700 mb-2">תשובה סופית נכונה:</p>
+                                <div className="math-ltr text-2xl font-bold text-green-700">x = {question.answer}</div>
+                            </div>
+                            
+                            <div className="mb-8">
+                                <p className="font-semibold text-gray-700 mb-2">הסבר הדרך:</p>
+                                <div className="space-y-2">
+                                    {question.steps.map((step, idx) => (
+                                        <p key={idx} className="bg-white p-3 rounded shadow-sm border border-orange-100" dangerouslySetInnerHTML={{__html: step}}></p>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="text-center">
+                                <button onClick={handleNextAfterMistake} className="bg-orange-500 text-white font-bold px-8 py-3 rounded-lg hover:bg-orange-600 transition shadow-md">
+                                    {consecutiveMistakes === 1 ? 'הבנתי, תן לי שאלה נוספת דומה' : 'תן לי שאלה נוספת'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const PracticeSummary = ({ student, word, stats, onNext }) => {
+            const isPerfect = stats.totalMistakes === 0;
+            
+            return (
+                <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md fade-in border-t-8 border-green-500 text-center">
+                    <div className="text-6xl mb-4">🏆</div>
+                    <h2 className="text-2xl font-bold text-gray-800 mb-4">סיום התירגול</h2>
+                    
+                    <p className="text-xl text-gray-700 mb-6 font-semibold">
+                        {isPerfect 
+                            ? `כל הכבוד! את${word('ה מבין', ' מבינה')} יפה את החומר, את${word('ה מוכן', ' מוכנה')} למבחן!!` 
+                            : `יפה, רואים שאת${word('ה יודע', ' יודעת')}, אבל כדאי לעשות סבב נוסף.`}
+                    </p>
+                    
+                    <p className="text-gray-600 mb-8 border-t pt-4">
+                        כל הכבוד, סיימת את הלומדה בנושא פתרון משוואות ממעלה ראשונה, וכעת הגיע זמן המבחן.
+                    </p>
+                    
+                    <button onClick={onNext} className="w-full bg-purple-600 text-white font-bold py-4 rounded-xl hover:bg-purple-700 transition shadow-md text-xl flex items-center justify-center gap-2">
+                        <span>📝</span> התחל מבחן
+                    </button>
+                </div>
+            );
+        };
+
+        const Test = ({ student, word, onFinish }) => {
+            const [questions, setQuestions] = React.useState([]);
+            const [currentIndex, setCurrentIndex] = React.useState(0);
+            const [score, setScore] = React.useState(0);
+            const [userAnswer, setUserAnswer] = React.useState('');
+            const [testComplete, setTestComplete] = React.useState(false);
+            const [feedback, setFeedback] = React.useState(null); 
+
+            const TOTAL_QUESTIONS = 5;
+
+            React.useEffect(() => {
+                // Generate 5 test questions from levels 3 & 4
+                const qArr = [];
+                for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+                    const diffLevel = i < 2 ? 3 : 4; 
+                    // For level 4 in the test, ensure varied question types
+                    const typeObj = diffLevel === 4 ? {type: (i % 4) + 1} : null;
+                    qArr.push(QuestionEngine.getQuestion(diffLevel, typeObj)); 
+                }
+                setQuestions(qArr);
+            }, []);
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (userAnswer === '') return;
+
+                const isCorrect = parseFloat(userAnswer) === questions[currentIndex].answer;
+                
+                if (isCorrect) {
+                    setScore(s => s + 20); // 100 / 5 = 20 points
+                    setFeedback('correct');
+                } else {
+                    setFeedback('incorrect');
+                }
+
+                setTimeout(() => {
+                    if (currentIndex + 1 < TOTAL_QUESTIONS) {
+                        setCurrentIndex(c => c + 1);
+                        setUserAnswer('');
+                        setFeedback(null);
+                    } else {
+                        setTestComplete(true);
+                    }
+                }, 2000); 
+            };
+
+            if (questions.length === 0) return <div>טוען מבחן...</div>;
+
+            if (testComplete) {
+                const passed = score >= 80;
+                return (
+                    <div className="bg-white p-8 rounded-2xl shadow-xl w-full max-w-md fade-in border-t-8 border-purple-500 text-center">
+                        <div className="text-6xl mb-4">{passed ? '🎓' : '📚'}</div>
+                        <h2 className="text-3xl font-bold text-gray-800 mb-2">תוצאת המבחן</h2>
+                        <div className={`text-6xl font-extrabold mb-6 ${passed ? 'text-green-500' : 'text-orange-500'}`}>
+                            {score}
+                        </div>
+                        <p className="text-xl text-gray-700 mb-8 font-semibold">
+                            {passed 
+                                ? 'כל הכבוד, למדת היטב את הנושא.' 
+                                : 'כדאי לחזור על התירגול.'}
+                        </p>
+                        <button onClick={onFinish} className="bg-gray-800 text-white px-8 py-3 rounded-lg font-bold hover:bg-gray-900 transition">
+                            חזור לתפריט הראשי
+                        </button>
+                    </div>
+                );
+            }
+
+            const q = questions[currentIndex];
+
+            return (
+                <div className="bg-white p-6 md:p-8 rounded-2xl shadow-xl w-full max-w-xl fade-in border-t-8 border-purple-500 relative overflow-hidden">
+                    <div className="absolute top-0 left-0 right-0 h-2 bg-gray-200">
+                        <div className="h-full bg-purple-500 transition-all duration-300" style={{width: `${((currentIndex)/TOTAL_QUESTIONS)*100}%`}}></div>
+                    </div>
+
+                    <div className="flex justify-between items-center mb-8 mt-2">
+                        <h2 className="text-2xl font-bold text-gray-800">בחינה מסכמת</h2>
+                        <div className="bg-purple-100 text-purple-800 px-4 py-1 rounded-full font-bold">
+                            שאלה {currentIndex + 1} מתוך {TOTAL_QUESTIONS}
+                        </div>
+                    </div>
+
+                    <div className="text-center relative">
+                        <div className="w-full overflow-hidden flex justify-center items-center mb-8">
+                            <div className="math-ltr text-purple-900" dangerouslySetInnerHTML={{__html: q.mathText}}></div>
+                        </div>
+                        
+                        <form onSubmit={handleSubmit} className="flex flex-row-reverse justify-center items-center gap-3">
+                            <button type="submit" disabled={feedback !== null} className="bg-purple-600 text-white px-6 py-2 rounded-lg font-bold hover:bg-purple-700 transition disabled:opacity-50">
+                                אישור
+                            </button>
+                            <input 
+                                type="number" 
+                                step="any"
+                                dir="ltr"
+                                className="w-24 text-center text-xl p-2 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none" 
+                                value={userAnswer}
+                                onChange={(e) => setUserAnswer(e.target.value)}
+                                disabled={feedback !== null}
+                                autoFocus
+                            />
+                            <span className="text-2xl math-ltr text-gray-700">x = </span>
+                        </form>
+
+                        {feedback && (
+                            <div className={`mt-6 p-4 rounded-lg font-bold text-xl fade-in flex items-center justify-center gap-2 ${feedback === 'correct' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                {feedback === 'correct' ? (
+                                    <><span>✅</span> פתרת טוב</>
+                                ) : (
+                                    <><span>❌</span> תשובה שגויה</>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
